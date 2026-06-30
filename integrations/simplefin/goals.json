@@ -1,0 +1,22 @@
+{
+  "_comment": "Map savings account last-4 digits to nickname + goal. Edit anytime; snapshot picks up changes on next run.",
+  "monthlyBudget": 5000,
+  "ally": {
+    "1234": { "name": "Emergency Fund",  "goal": 20000 },
+    "5678": { "name": "Vacation Fund",   "goal": 5000  },
+    "9012": { "name": "Home Repairs",    "goal": 15000 },
+    "3456": { "name": "Rental Reserve",  "goal": 3000, "section": "rental" },
+    "7890": { "name": "Kid 1",           "goal": null,  "group": "kids"    },
+    "2345": { "name": "Kid 2",           "goal": null,  "group": "kids"    }
+  },
+  "groups": [
+    {
+      "id": "kids",
+      "name": "Kids Savings",
+      "emoji": "👶",
+      "trackOnly": true,
+      "goal": null
+    }
+  ],
+  "hideAccounts": []
+}

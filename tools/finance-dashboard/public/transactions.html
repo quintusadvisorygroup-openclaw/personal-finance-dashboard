@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Transactions — My Household</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background: linear-gradient(135deg, #1e3a5f 0%, #2c5282 50%, #1a365d 100%);
+    background-attachment: fixed;
+    color: #fff;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  .container { max-width: 1100px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.15); flex-wrap: wrap; gap: 12px; }
+  .title-block h1 { font-size: 22px; font-weight: 600; }
+  .title-block .sub { font-size: 13px; color: rgba(255,255,255,0.7); margin-top: 2px; }
+  .back-link {
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.25);
+    color: #fff;
+    text-decoration: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    transition: background 0.15s;
+  }
+  .back-link:hover { background: rgba(255,255,255,0.22); }
+
+  /* Summary cards */
+  .summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .card {
+    background: rgba(255,255,255,0.10);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .card-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1.4px; color: rgba(255,255,255,0.7); margin-bottom: 6px; }
+  .card-value { font-size: 22px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .card-meta { font-size: 11px; color: rgba(255,255,255,0.6); margin-top: 4px; }
+  .positive { color: #6ee7b7; }
+  .negative { color: #fca5a5; }
+
+  /* Filter bar */
+  .filter-bar {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .filter-bar input, .filter-bar select {
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(255,255,255,0.18);
+    color: #fff;
+    border-radius: 6px;
+    padding: 7px 11px;
+    font-size: 13px;
+    font-family: inherit;
+  }
+  .filter-bar input { flex: 1; min-width: 200px; }
+  .filter-bar input::placeholder { color: rgba(255,255,255,0.4); }
+  .filter-bar select option { background: #1e3a5f; }
+  .result-count { font-size: 12px; color: rgba(255,255,255,0.6); margin-left: auto; font-variant-numeric: tabular-nums; }
+
+  /* Table */
+  .table-wrap {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 13px; }
+  th { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: rgba(255,255,255,0.6); font-weight: 600; background: rgba(0,0,0,0.18); position: sticky; top: 0; }
+  th.sortable { cursor: pointer; user-select: none; }
+  th.sortable:hover { color: #fff; }
+  th .arrow { font-size: 9px; margin-left: 4px; opacity: 0.6; }
+  td.amount { text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+  td.date { white-space: nowrap; color: rgba(255,255,255,0.85); font-variant-numeric: tabular-nums; }
+  td.desc { color: rgba(255,255,255,0.95); }
+  tr:hover { background: rgba(255,255,255,0.04); }
+  .pill { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 9px; font-weight: 600; margin-left: 6px; vertical-align: middle; }
+  .pill-pending { background: rgba(251,191,36,0.25); color: #fde68a; }
+  .empty { padding: 40px; text-align: center; color: rgba(255,255,255,0.4); font-style: italic; }
+  .loading { padding: 40px; text-align: center; color: rgba(255,255,255,0.6); }
+
+  footer { text-align: center; font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="title-block">
+      <h1 id="acct-title">Loading…</h1>
+      <div class="sub" id="acct-sub">—</div>
+    </div>
+    <a href="/" class="back-link">← Dashboard</a>
+  </header>
+
+  <div class="summary" id="summary"></div>
+
+  <div class="filter-bar">
+    <input type="text" id="search" placeholder="Search description…" />
+    <select id="range">
+      <option value="0" selected>All loaded</option>
+      <option value="45">Last 45 days</option>
+      <option value="30">Last 30 days</option>
+      <option value="14">Last 14 days</option>
+      <option value="7">Last 7 days</option>
+    </select>
+    <select id="type">
+      <option value="all">All types</option>
+      <option value="debits">Debits (outflows)</option>
+      <option value="credits">Credits (inflows)</option>
+    </select>
+    <span class="result-count" id="count">—</span>
+  </div>
+
+  <div class="table-wrap">
+    <table id="txns">
+      <thead>
+        <tr>
+          <th class="sortable" data-sort="date">Date <span class="arrow">▼</span></th>
+          <th class="sortable" data-sort="description">Description</th>
+          <th class="sortable amount" data-sort="amount" style="text-align:right;">Amount</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <footer>
+    Pulled from SimpleFIN · All available transactions · For Eric & Amanda
+  </footer>
+</div>
+
+<script>
+const params = new URLSearchParams(window.location.search);
+const last4 = params.get('last4') || '';
+
+const fmtMoney = v => '$' + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtSigned = v => (v < 0 ? '−' : '') + fmtMoney(v);
+const fmtDate = s => new Date(s + 'T12:00:00').toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const fmtDateShort = s => new Date(s + 'T12:00:00').toLocaleString('en-US', { month: 'short', day: 'numeric' });
+
+let DATA = null;
+let sortBy = 'date';
+let sortDir = 'desc';
+
+async function load() {
+  if (!last4) {
+    document.getElementById('acct-title').textContent = 'Missing account';
+    document.getElementById('acct-sub').textContent = 'Open this page from the dashboard';
+    return;
+  }
+  try {
+    const r = await fetch('/api/account-transactions?last4=' + encodeURIComponent(last4) + '&_t=' + Date.now());
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    DATA = await r.json();
+    render();
+  } catch (e) {
+    document.getElementById('acct-title').textContent = '⚠️ Failed to load';
+    document.getElementById('acct-sub').textContent = e.message;
+  }
+}
+
+function render() {
+  const cleanName = (DATA.name || '').replace(/\s*\(\d+\)\s*$/, '');
+  document.getElementById('acct-title').textContent = cleanName;
+  document.getElementById('acct-sub').textContent =
+    `${DATA.bank} ···${DATA.last4} · Updated ${new Date(DATA.generatedAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}`;
+
+  renderSummary();
+  renderTable();
+}
+
+function getFiltered() {
+  const search = document.getElementById('search').value.trim().toLowerCase();
+  const range = parseInt(document.getElementById('range').value, 10);
+  const type = document.getElementById('type').value;
+
+  let txns = DATA.transactions || [];
+  if (range > 0) {
+    const cutoff = new Date(Date.now() - range * 86400000);
+    txns = txns.filter(t => new Date(t.date + 'T12:00:00') >= cutoff);
+  }
+  if (type === 'debits') txns = txns.filter(t => t.amount < 0);
+  if (type === 'credits') txns = txns.filter(t => t.amount > 0);
+  if (search) txns = txns.filter(t => (t.description || '').toLowerCase().includes(search));
+
+  txns = [...txns].sort((a, b) => {
+    let av, bv;
+    if (sortBy === 'date') { av = a.date; bv = b.date; }
+    else if (sortBy === 'amount') { av = a.amount; bv = b.amount; }
+    else { av = (a.description || '').toLowerCase(); bv = (b.description || '').toLowerCase(); }
+    if (av < bv) return sortDir === 'asc' ? -1 : 1;
+    if (av > bv) return sortDir === 'asc' ? 1 : -1;
+    return 0;
+  });
+  return txns;
+}
+
+function renderSummary() {
+  const txns = getFiltered();
+  const outflow = txns.filter(t => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0);
+  const inflow  = txns.filter(t => t.amount > 0).reduce((s, t) => s + t.amount, 0);
+  const net     = inflow - outflow;
+
+  const summary = document.getElementById('summary');
+  summary.innerHTML = `
+    <div class="card">
+      <div class="card-label">Current Balance</div>
+      <div class="card-value ${DATA.balance < 0 ? 'negative' : 'positive'}">${fmtSigned(DATA.balance)}</div>
+      <div class="card-meta">${DATA.balance < 0 ? 'Owed on this card' : 'Available'}</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Outflow (filtered)</div>
+      <div class="card-value negative">${fmtMoney(outflow)}</div>
+      <div class="card-meta">${txns.filter(t => t.amount < 0).length} debits</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Inflow (filtered)</div>
+      <div class="card-value positive">${fmtMoney(inflow)}</div>
+      <div class="card-meta">${txns.filter(t => t.amount > 0).length} credits</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Net (filtered)</div>
+      <div class="card-value ${net < 0 ? 'negative' : 'positive'}">${fmtSigned(net)}</div>
+      <div class="card-meta">${txns.length} total transactions</div>
+    </div>
+  `;
+}
+
+function renderTable() {
+  const txns = getFiltered();
+  document.getElementById('count').textContent = `${txns.length} transactions`;
+
+  // Update sort arrows
+  document.querySelectorAll('th.sortable').forEach(th => {
+    const arrow = th.querySelector('.arrow');
+    if (!arrow) return;
+    if (th.dataset.sort === sortBy) {
+      arrow.textContent = sortDir === 'asc' ? '▲' : '▼';
+      arrow.style.opacity = '1';
+    } else {
+      arrow.textContent = '▼';
+      arrow.style.opacity = '0.3';
+    }
+  });
+
+  const tbody = document.getElementById('tbody');
+  if (!txns.length) {
+    tbody.innerHTML = '<tr><td colspan="3" class="empty">No transactions match the current filters</td></tr>';
+    return;
+  }
+  tbody.innerHTML = txns.map(t => `
+    <tr>
+      <td class="date">${fmtDate(t.date)}</td>
+      <td class="desc">${escapeHtml(t.description || '—')}${t.pending ? ' <span class="pill pill-pending">pending</span>' : ''}</td>
+      <td class="amount ${t.amount < 0 ? 'negative' : 'positive'}">${fmtSigned(t.amount)}</td>
+    </tr>
+  `).join('');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// Wire up controls
+['search', 'range', 'type'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => { renderSummary(); renderTable(); });
+});
+document.querySelectorAll('th.sortable').forEach(th => {
+  th.addEventListener('click', () => {
+    const col = th.dataset.sort;
+    if (sortBy === col) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+    else { sortBy = col; sortDir = col === 'description' ? 'asc' : 'desc'; }
+    renderTable();
+  });
+});
+
+load();
+</script>
+</body>
+</html>

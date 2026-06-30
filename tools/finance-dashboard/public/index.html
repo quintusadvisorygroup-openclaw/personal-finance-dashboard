@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Your Household Finances</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background: linear-gradient(135deg, #1e3a5f 0%, #2c5282 50%, #1a365d 100%);
+    background-attachment: fixed;
+    color: #fff;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  .container { max-width: 1240px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; padding-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.15); }
+  h1 { font-size: 26px; font-weight: 600; }
+  h1 small { font-size: 13px; font-weight: 400; color: rgba(255,255,255,0.6); margin-left: 8px; }
+  .last-updated { font-size: 12px; color: rgba(255,255,255,0.7); }
+  .refresh-btn {
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.25);
+    color: #fff;
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    transition: background 0.15s, opacity 0.15s;
+    white-space: nowrap;
+  }
+  .refresh-btn:hover:not(:disabled) { background: rgba(255,255,255,0.22); }
+  .refresh-btn:disabled { opacity: 0.5; cursor: default; }
+  .refresh-btn .spinner { display: none; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; }
+  .refresh-btn.loading .spinner { display: block; }
+  .refresh-btn.loading .btn-icon { display: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Section */
+  section { margin-bottom: 28px; }
+  .section-title {
+    font-size: 14px; text-transform: uppercase; letter-spacing: 1.5px;
+    color: rgba(255,255,255,0.7); margin-bottom: 12px; padding-left: 6px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-title .emoji { font-size: 18px; }
+
+  /* Cards */
+  .grid { display: grid; gap: 14px; }
+  .grid-3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .grid-2 { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 720px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  .card {
+    background: rgba(255,255,255,0.10);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.18);
+  }
+  .card-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1.4px; color: rgba(255,255,255,0.7); margin-bottom: 6px; }
+  .card-value { font-size: 28px; font-weight: 700; line-height: 1.1; margin-bottom: 4px; }
+  .card-value.lg { font-size: 36px; }
+  .card-meta { font-size: 12px; color: rgba(255,255,255,0.65); }
+  .card.clickable { cursor: pointer; transition: background 0.15s, transform 0.1s; position: relative; }
+  .card.clickable:hover { background: rgba(255,255,255,0.16); transform: translateY(-1px); }
+  .card.clickable::after { content: '↗'; position: absolute; top: 10px; right: 12px; font-size: 14px; color: rgba(255,255,255,0.4); transition: color 0.15s; }
+  .card.clickable:hover::after { color: rgba(255,255,255,0.85); }
+  .positive { color: #6ee7b7; }
+  .negative { color: #fca5a5; }
+  .neutral  { color: #fbbf24; }
+
+  /* Block (larger section) */
+  .block { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 20px; }
+
+  /* Chart */
+  #spend-chart { background: rgba(0,0,0,0.18); border-radius: 8px; padding: 14px; height: 200px; position: relative; margin-top: 10px; }
+  .bar { position: absolute; background: linear-gradient(180deg, #6ee7b7, #34d399); border-radius: 3px 3px 0 0; bottom: 28px; transition: opacity 0.2s; }
+  .bar.over { background: linear-gradient(180deg, #fca5a5, #f87171); }
+  .bar:hover { opacity: 0.7; cursor: pointer; }
+  .bar-label { position: absolute; bottom: 6px; font-size: 10px; color: rgba(255,255,255,0.6); transform: translateX(-50%); }
+  .bar-avg-line { position: absolute; left: 14px; right: 14px; border-top: 1px dashed rgba(251,191,36,0.5); pointer-events: none; }
+  .bar-avg-label { position: absolute; right: 14px; font-size: 10px; color: rgba(251,191,36,0.85); transform: translateY(-13px); }
+
+  /* Progress bar */
+  .progress-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  .progress-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .progress-name { font-size: 14px; font-weight: 600; }
+  .progress-amt  { font-size: 13px; color: rgba(255,255,255,0.7); font-variant-numeric: tabular-nums; }
+  .progress-bar { background: rgba(0,0,0,0.25); border-radius: 6px; height: 12px; overflow: hidden; position: relative; }
+  .progress-fill { height: 100%; border-radius: 6px; transition: width 0.6s ease; }
+  .progress-fill.green  { background: linear-gradient(90deg, #34d399, #10b981); }
+  .progress-fill.yellow { background: linear-gradient(90deg, #fbbf24, #f59e0b); }
+  .progress-fill.red    { background: linear-gradient(90deg, #f87171, #ef4444); }
+  .progress-pct { font-size: 11px; color: rgba(255,255,255,0.7); font-variant-numeric: tabular-nums; }
+
+  /* Goal card grid */
+  .goal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-top: 14px; }
+  .goal-card { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 16px; }
+  .goal-card h3 { font-size: 15px; margin-bottom: 6px; }
+  .goal-card .meta { font-size: 12px; color: rgba(255,255,255,0.65); margin-bottom: 10px; }
+  .goal-card .progress-bar { height: 10px; }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 13px; }
+  th { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: rgba(255,255,255,0.6); font-weight: 500; }
+  td.amount { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 600; }
+  .pill-pending { background: rgba(251,191,36,0.25); color: #fde68a; }
+  .empty { color: rgba(255,255,255,0.4); font-style: italic; padding: 12px; }
+
+  footer { text-align: center; font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 30px; }
+
+  /* Stale data banner */
+  .stale-banner {
+    background: rgba(251,191,36,0.15);
+    border: 1px solid rgba(251,191,36,0.4);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 18px;
+    font-size: 13px;
+    color: #fde68a;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .stale-banner.visible { display: flex; }
+  .stale-banner.urgent { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.4); color: #fca5a5; }
+  .stale-banner a {
+    color: inherit;
+    font-weight: 700;
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 6px;
+    padding: 4px 10px;
+    text-decoration: none;
+    white-space: nowrap;
+    margin-left: auto;
+  }
+  .stale-banner a:hover { background: rgba(255,255,255,0.22); }
+
+  /* Unnamed buckets list */
+  .unnamed-list { font-size: 13px; color: rgba(255,255,255,0.7); margin-top: 8px; }
+  .unnamed-list .pill { background: rgba(255,255,255,0.1); margin: 0 4px 4px 0; padding: 4px 8px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>🏠 My Household <small>Finances</small></h1>
+      <div class="last-updated" id="last-updated">Loading…</div>
+    </div>
+    <button class="refresh-btn" id="refresh-btn" onclick="triggerRefresh()">
+      <span class="spinner"></span>
+      <span class="btn-icon">↻</span>
+      <span class="btn-label">Refresh</span>
+    </button>
+  </header>
+
+  <div class="stale-banner" id="stale-banner">
+    <span id="stale-msg"></span>
+    <a href="https://beta-bridge.simplefin.org" target="_blank">Re-connect at SimpleFIN →</a>
+  </div>
+
+  <!-- Section 1: Household Spending -->
+  <section>
+    <div class="section-title"><span class="emoji">💸</span> Monthly Spending (USAA + Chase)</div>
+
+    <div class="grid grid-3">
+      <div class="card">
+        <div class="card-label" id="budget-label">Budget Remaining</div>
+        <div class="card-value lg" id="available">—</div>
+        <div class="card-meta" id="budget-meta">—</div>
+      </div>
+      <div class="card clickable" id="checking-card" title="View transactions">
+        <div class="card-label">USAA Checking</div>
+        <div class="card-value positive" id="checking">—</div>
+        <div class="card-meta" id="checking-name">—</div>
+        <div class="card-meta" id="checking-age" style="margin-top:2px;">—</div>
+      </div>
+      <div class="card clickable" id="cc-card" title="View transactions">
+        <div class="card-label">Chase Cards Owed</div>
+        <div class="card-value negative" id="cc-owed">—</div>
+        <div class="card-meta" id="cc-breakdown">—</div>
+        <div class="card-meta" id="cc-age" style="margin-top:2px;">—</div>
+      </div>
+    </div>
+
+    <div class="grid grid-2" style="margin-top: 14px;">
+      <div class="block">
+        <h2 style="font-size: 15px; margin-bottom: 6px;">📊 Daily Chase Spend (30 days)</h2>
+        <div id="spend-stats" style="font-size: 12px; color: rgba(255,255,255,0.7);">
+          <span>Today: <b id="spend-today">—</b></span> ·
+          <span>Week: <b id="spend-week">—</b></span> ·
+          <span>Month: <b id="spend-month">—</b></span>
+        </div>
+        <div id="spend-chart"></div>
+        <div id="budget-line" style="margin-top: 10px; font-size: 12px; color: rgba(255,255,255,0.7);"></div>
+      </div>
+      <div class="block">
+        <h2 style="font-size: 15px; margin-bottom: 10px;">🧾 Recent Charges</h2>
+        <table id="recent-charges">
+          <thead><tr><th>Date</th><th>Description</th><th class="amount">Amount</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 2: Savings Goals -->
+  <section>
+    <div class="section-title"><span class="emoji">🎯</span> Long-Term Savings Goals (Ally)</div>
+
+    <div class="block">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px;">
+        <span style="font-size: 14px;">Overall Progress</span>
+        <span style="font-size: 13px; color: rgba(255,255,255,0.7);" id="overall-amt">—</span>
+      </div>
+      <div class="progress-bar" style="height: 14px;">
+        <div class="progress-fill green" id="overall-fill" style="width: 0%"></div>
+      </div>
+      <div style="text-align: right; margin-top: 4px;" class="progress-pct" id="overall-pct">—</div>
+    </div>
+
+    <div class="goal-grid" id="goal-grid"></div>
+
+    <div id="groups-section" style="margin-top: 14px;"></div>
+
+    <div class="block" id="unnamed-block" style="margin-top: 14px; display: none;">
+      <h2 style="font-size: 14px; margin-bottom: 8px;">📦 Unnamed Buckets <small style="font-weight: 400; color: rgba(255,255,255,0.6);">(tell Radar what these are to add goals)</small></h2>
+      <div class="unnamed-list" id="unnamed-list"></div>
+    </div>
+  </section>
+
+  <!-- Section 3: Rental Properties -->
+  <section id="rentals-section" style="display: none;">
+    <div class="section-title"><span class="emoji">🏡</span> Rental Properties</div>
+    <div class="goal-grid" id="rentals-grid"></div>
+  </section>
+
+  <footer>
+    Updated daily from SimpleFIN · For Eric & Amanda · 🔒 Read-only · v2
+  </footer>
+</div>
+
+<script>
+const fmtMoney = v => '$' + (Math.abs(v)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dataAge = ts => {
+  if (!ts) return '';
+  const ms = Date.now() - (typeof ts === 'number' ? ts * 1000 : new Date(ts).getTime());
+  const h = Math.round(ms / 3600000);
+  if (h < 1) return '·  data < 1h old';
+  if (h < 12) return `·  data ${h}h old`;
+  return `·  ⚠️ data ${h}h old`;
+};
+const fmtMoneyShort = v => '$' + Math.round(Math.abs(v)).toLocaleString('en-US');
+const fmtSigned = v => (v < 0 ? '−' : '') + fmtMoney(v);
+const fmtDate = s => new Date(s).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+const fmtShortDate = s => new Date(s + 'T12:00:00').toLocaleString('en-US', { month: 'short', day: 'numeric' });
+
+function progressColor(pct) {
+  if (pct >= 0.75) return 'green';
+  if (pct >= 0.25) return 'yellow';
+  return 'red';
+}
+
+async function loadData() {
+  try {
+    const r = await fetch('/api/snapshot?_t=' + Date.now());
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    render(d);
+    checkStaleAccounts(d, false);
+  } catch (e) {
+    document.getElementById('last-updated').textContent = '⚠️ Failed to load: ' + e.message;
+  }
+}
+
+function render(d) {
+  document.getElementById('last-updated').textContent = 'Last updated ' + fmtDate(d.generatedAt);
+
+  // === Household section ===
+  const h = d.household;
+
+  // Monthly budget remaining: budget minus this month's CC spend
+  const budget = h.spend.monthlyBudget || 0;
+  const spent = h.spend.thisMonth;
+  const remaining = budget - spent;
+  const monthName = new Date().toLocaleString('en-US', { month: 'long' });
+  const availEl = document.getElementById('available');
+  document.getElementById('budget-label').textContent = `${monthName} Budget Remaining`;
+  if (remaining < 0) {
+    availEl.textContent = '−' + fmtMoney(remaining);
+    availEl.className = 'card-value lg negative';
+    document.getElementById('budget-meta').textContent = `Over by ${fmtMoneyShort(-remaining)} · spent ${fmtMoney(spent)} of ${fmtMoneyShort(budget)}`;
+  } else {
+    availEl.textContent = fmtMoney(remaining);
+    availEl.className = 'card-value lg positive';
+    document.getElementById('budget-meta').textContent = `Spent ${fmtMoney(spent)} of ${fmtMoneyShort(budget)}`;
+  }
+
+  document.getElementById('checking').textContent = fmtMoney(h.checking?.balance || 0);
+  document.getElementById('checking-name').textContent = h.checking?.name || '—';
+  document.getElementById('checking-age').textContent = dataAge(h.checking?.balanceDate);
+  document.getElementById('cc-owed').textContent = fmtMoney(h.ccOwed);
+  document.getElementById('cc-breakdown').textContent =
+    h.creditCards.map(c => `${c.name.replace(/\(\d+\)/, '').trim()}: ${fmtMoneyShort(c.owed)}`).join(' · ');
+  document.getElementById('cc-age').textContent = h.creditCards.length ? dataAge(h.creditCards[0]?.balanceDate) : '';
+
+  // Wire up click-to-transactions
+  const checkingCard = document.getElementById('checking-card');
+  if (h.checking?.last4) {
+    checkingCard.onclick = () => window.open(`/transactions.html?last4=${h.checking.last4}`, '_blank');
+  } else {
+    checkingCard.classList.remove('clickable');
+  }
+  const ccCard = document.getElementById('cc-card');
+  if (h.creditCards.length === 1) {
+    ccCard.onclick = () => window.open(`/transactions.html?last4=${h.creditCards[0].last4}`, '_blank');
+  } else if (h.creditCards.length > 1) {
+    // Multiple cards — open the largest balance one
+    const top = [...h.creditCards].sort((a,b) => b.owed - a.owed)[0];
+    ccCard.title = `View transactions for ${top.name.replace(/\(\d+\)/,'').trim()} (largest balance)`;
+    ccCard.onclick = () => window.open(`/transactions.html?last4=${top.last4}`, '_blank');
+  } else {
+    ccCard.classList.remove('clickable');
+  }
+
+  // Spend stats
+  document.getElementById('spend-today').textContent = fmtMoney(h.spend.today);
+  document.getElementById('spend-week').textContent  = fmtMoney(h.spend.thisWeek);
+  document.getElementById('spend-month').textContent = fmtMoney(h.spend.thisMonth);
+
+  // Budget line
+  if (h.spend.monthlyBudget) {
+    const pct = h.spend.thisMonth / h.spend.monthlyBudget;
+    const over = h.spend.thisMonth - h.spend.monthlyBudget;
+    let msg = `Monthly budget: ${fmtMoneyShort(h.spend.monthlyBudget)} · ${(pct * 100).toFixed(0)}% used`;
+    if (over > 0) msg += ` <span class="negative">(over by ${fmtMoneyShort(over)})</span>`;
+    else msg += ` <span class="positive">(${fmtMoneyShort(-over)} left)</span>`;
+    document.getElementById('budget-line').innerHTML = msg;
+  }
+
+  renderSpendChart(h.spend.byDate, h.spend.monthlyBudget);
+  renderRecent(h.recentCharges);
+
+  // === Savings section ===
+  const s = d.savings;
+  const overallPct = s.progressOverall || 0;
+  document.getElementById('overall-fill').className = `progress-fill ${progressColor(overallPct)}`;
+  document.getElementById('overall-fill').style.width = Math.min(100, overallPct * 100) + '%';
+  document.getElementById('overall-pct').textContent = `${(overallPct * 100).toFixed(0)}%`;
+  document.getElementById('overall-amt').textContent =
+    `${fmtMoneyShort(s.totalSaved)} of ${fmtMoneyShort(s.totalGoals)} goals saved`;
+
+  renderGoals(s.goals);
+  renderGroups(s.groups || []);
+  renderUnnamed(s.unnamed);
+  renderRentals(d.rentals);
+}
+
+function renderSpendChart(byDate, monthlyBudget) {
+  const container = document.getElementById('spend-chart');
+  container.innerHTML = '';
+
+  const today = new Date();
+  const days = [];
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(today.getTime() - i * 86400000);
+    const key = d.toISOString().slice(0, 10);
+    days.push({ date: key, amount: byDate[key] || 0, label: d.toLocaleString('en-US', { month: 'numeric', day: 'numeric' }) });
+  }
+
+  // Daily budget for "over" coloring = monthlyBudget / 30
+  const dailyBudget = monthlyBudget ? monthlyBudget / 30 : null;
+  const max = Math.max(1, ...days.map(d => d.amount));
+  const W = container.clientWidth - 28;
+  const chartHeight = 150;
+  const barW = Math.max(6, (W / days.length) - 4);
+
+  days.forEach((day, i) => {
+    const h = Math.max(2, (day.amount / max) * chartHeight);
+    const x = 14 + i * (W / days.length);
+    const bar = document.createElement('div');
+    bar.className = 'bar' + (dailyBudget && day.amount > dailyBudget ? ' over' : '');
+    bar.style.left = `${x}px`;
+    bar.style.width = `${barW}px`;
+    bar.style.height = `${h}px`;
+    bar.title = `${day.date}: ${fmtMoney(day.amount)}`;
+    container.appendChild(bar);
+
+    if (i % 5 === 0 || i === days.length - 1) {
+      const label = document.createElement('div');
+      label.className = 'bar-label';
+      label.style.left = `${x + barW/2}px`;
+      label.textContent = day.label;
+      container.appendChild(label);
+    }
+  });
+
+  // Budget line overlay
+  if (dailyBudget && dailyBudget <= max) {
+    const lineY = chartHeight + 28 - (dailyBudget / max) * chartHeight;
+    const line = document.createElement('div');
+    line.className = 'bar-avg-line';
+    line.style.top = `${lineY}px`;
+    container.appendChild(line);
+    const lab = document.createElement('div');
+    lab.className = 'bar-avg-label';
+    lab.style.top = `${lineY}px`;
+    lab.textContent = `daily budget ${fmtMoneyShort(dailyBudget)}`;
+    container.appendChild(lab);
+  }
+}
+
+function renderRecent(rows) {
+  const tbody = document.querySelector('#recent-charges tbody');
+  tbody.innerHTML = '';
+  if (!rows.length) { tbody.innerHTML = '<tr><td colspan="3" class="empty">No charges in the last 30 days</td></tr>'; return; }
+  rows.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="white-space: nowrap;">${fmtShortDate(r.date)}</td>
+      <td>${(r.description || '').slice(0, 36)}${r.pending ? ' <span class="pill pill-pending">pending</span>' : ''}</td>
+      <td class="amount">${fmtMoney(r.amount)}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function renderGoals(goals) {
+  const grid = document.getElementById('goal-grid');
+  grid.innerHTML = '';
+  if (!goals.length) {
+    grid.innerHTML = '<div class="goal-card empty">No named savings goals yet — add some in <code>integrations/simplefin/goals.json</code></div>';
+    return;
+  }
+  goals.forEach(g => {
+    const pct = g.progress || 0;
+    const color = progressColor(pct);
+    const remaining = (g.goal || 0) - g.balance;
+    const card = document.createElement('div');
+    card.className = 'goal-card';
+    card.innerHTML = `
+      <h3>${g.name}</h3>
+      <div class="meta">Account ···${g.last4} · Goal ${fmtMoneyShort(g.goal)}</div>
+      <div class="progress-head">
+        <span class="progress-name" style="font-size: 13px;">${fmtMoney(g.balance)}</span>
+        <span class="progress-amt">${(pct * 100).toFixed(0)}%</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill ${color}" style="width: ${Math.min(100, pct*100)}%"></div></div>
+      <div class="progress-pct" style="margin-top: 6px;">
+        ${remaining > 0 ? `${fmtMoneyShort(remaining)} to go` : `<span class="positive">✓ Goal reached!</span>`}
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function renderGroups(groups) {
+  const container = document.getElementById('groups-section');
+  container.innerHTML = '';
+  if (!groups.length) return;
+
+  groups.forEach(g => {
+    const block = document.createElement('div');
+    block.className = 'block';
+    block.style.marginBottom = '14px';
+
+    let progressHtml = '';
+    if (g.goal) {
+      const pct = g.progress || 0;
+      const color = progressColor(pct);
+      progressHtml = `
+        <div class="progress-bar" style="height: 12px; margin-top: 8px;">
+          <div class="progress-fill ${color}" style="width: ${Math.min(100, pct*100)}%"></div>
+        </div>
+        <div class="progress-pct" style="text-align: right; margin-top: 4px;">${(pct*100).toFixed(0)}% of ${fmtMoneyShort(g.goal)}</div>
+      `;
+    }
+
+    const membersHtml = g.members.map(m => `
+      <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 14px;">
+        <span>${m.name}</span>
+        <span style="font-variant-numeric: tabular-nums; color: rgba(255,255,255,0.85);">${fmtMoney(m.balance)}</span>
+      </div>
+    `).join('');
+
+    block.innerHTML = `
+      <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px;">
+        <h2 style="font-size: 15px;">${g.emoji} ${g.name}</h2>
+        <span style="font-size: 18px; font-weight: 700;">${fmtMoney(g.balance)}</span>
+      </div>
+      <div style="font-size: 12px; color: rgba(255,255,255,0.6); margin-bottom: 6px;">
+        ${g.members.length} account${g.members.length === 1 ? '' : 's'}${g.trackOnly ? ' · tracking only (no goal)' : ''}
+      </div>
+      ${membersHtml}
+      ${progressHtml}
+    `;
+    container.appendChild(block);
+  });
+}
+
+function renderRentals(r) {
+  const section = document.getElementById('rentals-section');
+  const grid = document.getElementById('rentals-grid');
+  if (!r || !r.accounts || !r.accounts.length) { section.style.display = 'none'; return; }
+  section.style.display = 'block';
+  grid.innerHTML = '';
+
+  r.accounts.forEach(acc => {
+    const pct = acc.progress || 0;
+    const color = progressColor(pct);
+    const remaining = (acc.goal || 0) - acc.balance;
+    const card = document.createElement('div');
+    card.className = 'goal-card';
+
+    let progressHtml = '';
+    if (acc.goal) {
+      progressHtml = `
+        <div class="progress-head">
+          <span class="progress-name" style="font-size: 13px;">${fmtMoney(acc.balance)}</span>
+          <span class="progress-amt">${(pct * 100).toFixed(0)}%</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill ${color}" style="width: ${Math.min(100, pct*100)}%"></div></div>
+        <div class="progress-pct" style="margin-top: 6px;">
+          ${remaining > 0 ? `${fmtMoneyShort(remaining)} to go` : `<span class="positive">✓ Goal reached!</span>`}
+        </div>
+      `;
+    } else {
+      progressHtml = `<div class="card-value" style="font-size: 24px; margin-top: 4px;">${fmtMoney(acc.balance)}</div>`;
+    }
+
+    card.innerHTML = `
+      <h3>${acc.name}</h3>
+      <div class="meta">Account ···${acc.last4}${acc.goal ? ` · Goal ${fmtMoneyShort(acc.goal)}` : ''}</div>
+      ${progressHtml}
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function renderUnnamed(rows) {
+  const block = document.getElementById('unnamed-block');
+  const list = document.getElementById('unnamed-list');
+  if (!rows.length) { block.style.display = 'none'; return; }
+  block.style.display = 'block';
+  list.innerHTML = rows.map(r => `<span class="pill">···${r.last4}: ${fmtMoney(r.balance)}</span>`).join('');
+}
+
+loadData();
+setInterval(loadData, 5 * 60 * 1000);
+
+async function triggerRefresh() {
+  const btn = document.getElementById('refresh-btn');
+  const label = btn.querySelector('.btn-label');
+  btn.disabled = true;
+  btn.classList.add('loading');
+  label.textContent = 'Refreshing…';
+  document.getElementById('last-updated').textContent = 'Fetching fresh data from SimpleFIN…';
+
+  try {
+    const r = await fetch('/api/refresh', { method: 'POST' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+  } catch (e) {
+    document.getElementById('last-updated').textContent = '⚠️ Refresh request failed: ' + e.message;
+    resetBtn();
+    return;
+  }
+
+  // Poll for updated generatedAt (Mac mini typically takes ~30-90s)
+  const startedAt = Date.now();
+  let prevTs = null;
+  try {
+    const snap = await fetch('/api/snapshot?_t=' + Date.now());
+    if (snap.ok) { const d = await snap.json(); prevTs = d.generatedAt; }
+  } catch {}
+
+  const poll = setInterval(async () => {
+    try {
+      const r2 = await fetch('/api/snapshot?_t=' + Date.now());
+      if (!r2.ok) return;
+      const d = await r2.json();
+      if (d.generatedAt !== prevTs) {
+        clearInterval(poll);
+        render(d);
+        document.getElementById('last-updated').textContent = 'Last updated ' + fmtDate(d.generatedAt);
+        checkStaleAccounts(d, true);
+        resetBtn();
+        return;
+      }
+    } catch {}
+    if (Date.now() - startedAt > 3 * 60 * 1000) {
+      clearInterval(poll);
+      document.getElementById('last-updated').textContent = '⚠️ Refresh timed out — Mac mini may be asleep';
+      resetBtn();
+    }
+  }, 5000);
+}
+
+const STALE_HOURS = 12;
+function checkStaleAccounts(d, afterRefresh = false) {
+  const banner = document.getElementById('stale-banner');
+  const msg    = document.getElementById('stale-msg');
+  const nowSec = Date.now() / 1000;
+  const stale  = [];
+
+  const h = d.household;
+  if (h?.checking?.balanceDate) {
+    const ageH = (nowSec - h.checking.balanceDate) / 3600;
+    if (ageH > STALE_HOURS) stale.push(`USAA (${ageH.toFixed(0)}h old)`);
+  }
+  (h?.creditCards || []).forEach(c => {
+    if (c.balanceDate) {
+      const ageH = (nowSec - c.balanceDate) / 3600;
+      if (ageH > STALE_HOURS) stale.push(`Chase ···${c.last4} (${ageH.toFixed(0)}h old)`);
+    }
+  });
+
+  if (!stale.length) {
+    banner.classList.remove('visible', 'urgent');
+    return;
+  }
+  const who = stale.join(', ');
+  if (afterRefresh) {
+    banner.classList.add('visible', 'urgent');
+    msg.textContent = `⚠️ ${who} — data is still stale after refresh. Re-connect your bank at SimpleFIN:`;
+  } else {
+    banner.classList.add('visible');
+    banner.classList.remove('urgent');
+    msg.textContent = `⚠️ ${who} — data may be stale. Try Refresh, or re-connect at SimpleFIN:`;
+  }
+}
+
+function resetBtn() {
+  const btn = document.getElementById('refresh-btn');
+  btn.disabled = false;
+  btn.classList.remove('loading');
+  btn.querySelector('.btn-label').textContent = 'Refresh';
+}
+</script>
+</body>
+</html>

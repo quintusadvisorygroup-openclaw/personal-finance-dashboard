@@ -1,0 +1,9 @@
+# Secrets — never commit
+integrations/simplefin/.access-url
+tools/finance-dashboard/ecosystem.config.js
+
+# Runtime data
+data/
+
+# Node
+node_modules/
